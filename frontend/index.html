@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbit - Download YouTube videos, audio and subtitles</title>
+<meta name="description" content="Paste a YouTube link, pick exactly the video, audio, subtitles and extras you want, and save them to your device.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='%23ffb067'/%3E%3Cellipse cx='16' cy='16' rx='15' ry='5' fill='none' stroke='%237de3f4' stroke-width='2' transform='rotate(-25 16 16)'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&family=Unbounded:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="space" aria-hidden="true"></canvas>
+<nav><div class="wrap">
+  <a class="logo" href="#top"><svg class="orbit-logo" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="pg28" cx=".35" cy=".3"><stop offset="0" stop-color="#ffd9a8"/><stop offset="1" stop-color="#ff8a5c"/></radialGradient></defs><g transform="rotate(-25 16 16)"><ellipse cx="16" cy="16" rx="15" ry="5" fill="none" stroke="#7de3f4" stroke-opacity=".55" stroke-width="1.5"/><circle cx="16" cy="16" r="7" fill="url(#pg28)"/><circle class="moon" cx="0" cy="0" r="2.2" fill="#e8ecff"/></g></svg>Orbit</a>
+  <a class="l" href="#top">Home</a><a class="l" href="#features">Features</a><a class="l" href="#how">How it works</a><a class="l" href="#about">About</a><a class="l" href="#help">Help</a>
+  <div class="pill" id="engine" role="status"><span class="dot"></span><span id="engineTxt">Engine asleep</span></div>
+</div></nav>
+
+<main id="top" class="wrap">
+<header class="hero">
+  <svg class="orbit-logo big" width="72" height="72" viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="pg72" cx=".35" cy=".3"><stop offset="0" stop-color="#ffd9a8"/><stop offset="1" stop-color="#ff8a5c"/></radialGradient></defs><g transform="rotate(-25 16 16)"><ellipse cx="16" cy="16" rx="15" ry="5" fill="none" stroke="#7de3f4" stroke-opacity=".55" stroke-width="1.5"/><circle cx="16" cy="16" r="7" fill="url(#pg72)"/><circle class="moon" cx="0" cy="0" r="2.2" fill="#e8ecff"/></g></svg>
+  <h1>Your Media. Your Choice.</h1>
+  <p>Download videos, audio, subtitles, and more. Choose exactly what you need.</p>
+</header>
+
+<section class="glass panel" aria-label="Download workspace">
+  <div class="step"><h2>Where should we save your downloads?</h2></div>
+  <div class="row"><button class="btn" id="pickDir">Choose folder</button><span id="dirName" class="meta">Browser default (usually your Downloads folder)</span></div>
+  <p class="note" id="osNote"></p>
+</section>
+
+<section class="glass panel">
+  <div class="step"><h2>Paste a YouTube link</h2><small class="meta">video, short, playlist or channel</small></div>
+  <div class="row">
+    <label class="input"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff4d4d"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg>
+      <span class="hide">YouTube link</span><input id="url" type="url" inputmode="url" autocomplete="off" placeholder="Paste a YouTube video, short, playlist or channel link..."></label>
+    <button class="btn" id="paste">Paste</button><button class="btn" id="clear">Clear</button><button class="btn go" id="analyze">Analyze</button>
+  </div>
+  <p class="note hide" id="urlErr" role="alert" style="color:var(--bad)"></p>
+</section>
+
+<div id="skeleton" class="hide"><div class="sk"></div></div>
+
+<section id="result" class="glass panel hide"></section>
+<section id="summary" class="glass panel hide"></section>
+
+<section id="jobsBox" class="glass panel hide"><div class="step"><h2>Your downloads</h2><button class="btn sm" id="clearHist">Clear finished</button></div><div id="jobs"></div></section>
+</main>
+
+<div class="wrap">
+<section class="info" id="features"><h2>What you can pick</h2><div class="cols">
+  <div class="glass"><h3>Every real quality</h3><p>Only the resolutions, frame rates and codecs that this video actually offers, as high as the video offers.</p></div>
+  <div class="glass"><h3>Audio, your way</h3><p>Original audio untouched, or converted to MP3, M4A, WAV, FLAC or Opus.</p></div>
+  <div class="glass"><h3>Subtitles</h3><p>Uploaded subtitles and auto-generated captions in SRT, VTT or ASS.</p></div>
+  <div class="glass"><h3>Extras</h3><p>Thumbnail, description, chapters and full metadata as JSON.</p></div>
+</div></section>
+<section class="info" id="how"><h2>How it works</h2><div class="cols">
+  <div class="glass"><h3>1. Paste</h3><p>Add a video or playlist link and press Analyze.</p></div>
+  <div class="glass"><h3>2. Choose</h3><p>Tick the files you want. Your picks stay when you switch tabs.</p></div>
+  <div class="glass"><h3>3. Save</h3><p>The server prepares your files, then they download to your device. Multiple files arrive as one ZIP.</p></div>
+</div></section>
+<section class="info" id="about"><h2>About Orbit</h2>
+  <p class="meta" style="max-width:70ch">Orbit runs yt-dlp and FFmpeg on a server so you don't install anything. It's meant for content you have the right to download, such as your own uploads, Creative Commons videos and public-domain material. Supported outputs: MP4, MKV, WebM, MP3, M4A, WAV, FLAC, Opus, SRT, VTT, ASS, JPG and JSON. Video is never re-encoded; choosing a different container only repackages it.</p></section>
+<section class="info" id="help"><h2>Help</h2>
+  <details><summary>The first request takes about a minute</summary><p>This site runs on a free server that sleeps when idle. Orbit wakes it automatically; you don't need to refresh.</p></details>
+  <details><summary>Why can't I choose a folder on my phone or in Safari or Firefox?</summary><p>Websites can only write into a folder you pick when the browser supports the File System Access API (Chrome, Edge and other Chromium desktop browsers). Elsewhere, files go to your browser's normal download location.</p></details>
+  <details><summary>Is there a limit?</summary><p>You can select as many videos and formats as you like. The free server gives each request a budget of roughly 700 MB of temporary space and 25 minutes. If it runs low, Orbit downloads what it can, then tells you exactly which items were saved and which were skipped. Requests run one at a time.</p></details>
+  <details><summary>Does converting MP3 to WAV or FLAC improve quality?</summary><p>No. YouTube audio is already compressed (lossy). WAV and FLAC are larger but can't restore detail that isn't there.</p></details>
+  <details><summary>A video says it can't be read</summary><p>Private, members-only, age-restricted, live and DRM-protected videos aren't supported. YouTube may also temporarily block cloud servers; try again later.</p></details>
+</section>
+</div>
+
+<footer><div class="wrap"><div class="row">
+  <strong>Orbit</strong><a href="#features">Features</a><a href="#how">How it works</a><a href="#" data-dlg="privacy">Privacy policy</a><a href="#" data-dlg="terms">Terms of use</a><a href="#help">Help</a>
+</div><p>Files are deleted from the server about 15 minutes after they're ready. Not affiliated with YouTube or Google.</p></div></footer>
+
+<dialog id="privacy"><h2>Privacy</h2><p>Orbit doesn't ask for accounts, passwords or cookies. The server sees the link you submit and your IP address (for rate limiting). Downloaded files are temporary and deleted automatically, typically within 15 minutes. Format choices are kept only in your browser session.</p><form method="dialog"><button class="btn">Close</button></form></dialog>
+<dialog id="terms"><h2>Terms of use</h2><p>Use Orbit only for content you own, that is licensed for download, or that you otherwise have permission to save. You are responsible for following copyright law and YouTube's Terms of Service. DRM-protected and private content is not supported. The service is provided as is, with no guarantee of availability.</p><form method="dialog"><button class="btn">Close</button></form></dialog>
+
+<div id="toasts" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

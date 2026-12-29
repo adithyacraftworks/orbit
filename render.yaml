@@ -1,0 +1,37 @@
+# Render Blueprint - free tier only. No disks, no databases.
+services:
+  - type: web
+    name: orbit-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: ALLOWED_ORIGINS
+        value: https://orbit-web.onrender.com   # must match your static site URL exactly
+      - key: WORK_DIR
+        value: /tmp/orbit
+      - key: JOB_BUDGET_MB   # temp space one request may use before Orbit stops and reports what was skipped
+        value: "700"
+      - key: JOB_TIME_SEC    # time one request may run
+        value: "1500"
+      - key: RETENTION_MIN
+        value: "15"
+
+  - type: web
+    name: orbit-web
+    runtime: static
+    buildCommand: echo "window.ORBIT_API='${API_URL}';" > frontend/config.js
+    staticPublishPath: ./frontend
+    envVars:
+      - key: API_URL
+        value: https://orbit-api.onrender.com   # must match your API service URL exactly
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
