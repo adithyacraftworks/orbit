@@ -10,7 +10,7 @@ services:
     autoDeploy: true
     envVars:
       - key: ALLOWED_ORIGINS
-        value: https://orbit-web.onrender.com   # must match your static site URL exactly
+        value: https://orbit-web-9op8.onrender.com
       - key: WORK_DIR
         value: /tmp/orbit
       - key: JOB_BUDGET_MB   # temp space one request may use before Orbit stops and reports what was skipped
@@ -27,7 +27,7 @@ services:
     staticPublishPath: ./frontend
     envVars:
       - key: API_URL
-        value: https://orbit-api.onrender.com   # must match your API service URL exactly
+        value: https://orbit-api-9yny.onrender.com
     headers:
       - path: /*
         name: X-Content-Type-Options
