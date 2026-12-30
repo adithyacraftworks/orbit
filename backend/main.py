@@ -124,6 +124,10 @@ def friendly(e) -> str:
     if "sign in to confirm" in low or "not a bot" in low:
         return ("YouTube is asking this server to prove it isn't a bot, so it can't read this video right now. "
                 "This often happens with cloud hosting IP addresses. Try again later.")
+    if "failed to extract any player response" in low or "unable to extract" in low:
+        return ("YouTube isn't returning a playable response to this server for that video. This usually means YouTube is "
+                "blocking the hosting provider's IP address (common on free cloud servers) or the downloader needs updating, "
+                "not that your link is wrong. Try again later or try another video.")
     if "private video" in low:
         return "This video is private."
     if "members-only" in low or "join this channel" in low:
@@ -137,11 +141,18 @@ def friendly(e) -> str:
     return (m[:300] or "Something went wrong while processing this video.")
 
 
+_client: list | None = None  # YouTube player client that last worked; reused for downloads
+RETRY_HINTS = ("player response", "sign in to confirm", "not a bot", "po token", "confirm your age", "requested format")
+CLIENT_CHAIN = [None, ["tv"], ["android_vr"], ["web_safari"], ["mweb"]]
+
+
 def base_opts() -> dict:
     o = {"quiet": True, "no_warnings": True, "noplaylist": True, "socket_timeout": 20,
          "retries": 3, "noprogress": True, "windowsfilenames": True}
     if PROXY:
         o["proxy"] = PROXY
+    if _client:
+        o["extractor_args"] = {"youtube": {"player_client": _client}}
     return o
 
 
@@ -150,14 +161,32 @@ _analyze_slots = threading.BoundedSemaphore(2)
 
 
 def _extract(url: str, flat: bool):
+    global _client
     if not _analyze_slots.acquire(timeout=30):
         raise JobError("The server is busy. Please try again in a moment.")
     try:
-        o = base_opts()
-        if flat:
-            o.update(extract_flat="in_playlist", noplaylist=False, playlistend=LIST_LIMIT)
-        with yt_dlp.YoutubeDL(o) as y:
-            return y.extract_info(url, download=False)
+        last = None
+        for clients in ([None] if flat else CLIENT_CHAIN):
+            o = base_opts()
+            if clients:
+                o["extractor_args"] = {"youtube": {"player_client": clients}}
+            elif clients is None and not flat:
+                o.pop("extractor_args", None)  # first try: yt-dlp defaults
+            if flat:
+                o.update(extract_flat="in_playlist", noplaylist=False, playlistend=LIST_LIMIT)
+            try:
+                with yt_dlp.YoutubeDL(o) as y:
+                    info = y.extract_info(url, download=False)
+                if clients:
+                    _client = clients
+                    log.info("player client %s worked", clients)
+                return info
+            except yt_dlp.utils.DownloadError as e:
+                log.warning("extract failed (client=%s): %s", clients or "default", ANSI.sub("", str(e))[:300])
+                if not any(k in str(e).lower() for k in RETRY_HINTS):
+                    raise  # private/unavailable/etc. won't be fixed by another client
+                last = e
+        raise last
     finally:
         _analyze_slots.release()
 
@@ -522,7 +551,7 @@ def startup():
 @app.get("/api/health")
 def health():
     return {"ok": True, "yt_dlp": yt_dlp.version.__version__, "ffmpeg": bool(shutil.which("ffmpeg")),
-            "deno": bool(shutil.which("deno")),
+            "deno": bool(shutil.which("deno")), "player_client": _client or "default",
             "limits": {"job_budget_mb": JOB_BUDGET_MB, "job_time_min": JOB_TIME_SEC // 60, "retention_min": RETENTION // 60}}
 
 
@@ -534,7 +563,7 @@ async def analyze(req: AnalyzeReq, request: Request):
     except ValueError as e:
         raise HTTPException(422, str(e))
     try:
-        info = await asyncio.wait_for(asyncio.to_thread(_extract, p["url"], p["kind"] == "playlist"), 90)
+        info = await asyncio.wait_for(asyncio.to_thread(_extract, p["url"], p["kind"] == "playlist"), 140)
     except asyncio.TimeoutError:
         raise HTTPException(504, "YouTube took too long to respond. Please try again.")
     except JobError as e:

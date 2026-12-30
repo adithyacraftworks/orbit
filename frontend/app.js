@@ -63,19 +63,31 @@ function setEngine(on, txt) { $('#engine .dot').classList.toggle('on', on); $('#
 async function wake() {
   if (engine.ok) return;
   if (engine.waking) return engine.waking;
+  const local = /^(localhost|127\.)/.test(location.hostname);
+  if (!API || (/^https?:\/\/(127\.0\.0\.1|localhost)/.test(API) && !local)) {
+    setEngine(false, 'Not configured');
+    if (!engine.cfgToast) engine.cfgToast = toast(`This site isn’t pointed at an API yet (API address is “${esc(API || 'empty')}”). Set <b>API_URL</b> on the Render static site to your API’s https address, then redeploy the site.`, 'err', 0);
+    throw new Error('The site has no API address configured.');
+  }
   engine.waking = (async () => {
     setEngine(false, 'Waking up…');
+    let tries = 0, why = '';
     const t = setTimeout(() => { engine.toast = toast('<span class="spin"></span> Waking up the download engine… this can take about a minute.', 'warn', 0); }, 1200);
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 40; i++) {
       try {
         const r = await fetch(API + '/api/health', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
-        if (r.ok) { const j = await r.json(); if (j.ok) { engine.ok = true; engine.limits = j.limits; break; } }
-      } catch { }
+        if (r.ok) { const j = await r.json().catch(() => ({})); if (j.ok) { engine.ok = true; engine.limits = j.limits; break; } why = 'The address answered, but it isn’t the Orbit API.'; }
+        else if (r.status === 404) { why = `“${esc(API)}” answered “not found”. The API address looks wrong.`; }
+        else why = `The API answered with error ${r.status}${r.status >= 500 ? ' (it may still be starting, or its build failed; check the Render logs)' : ''}.`;
+      } catch (e) {
+        why = e.name === 'TimeoutError' ? 'No answer yet; the server may still be waking.' : `The browser couldn’t reach ${esc(API)}. If the API is running, this is almost always a CORS setting: on the API service set <b>ALLOWED_ORIGINS</b> to exactly <b>${esc(location.origin)}</b> (no trailing slash) and redeploy.`;
+      }
+      if (++tries === 4 && engine.toast) { engine.toast.remove(); engine.toast = toast(`<span class="spin"></span> Still can’t reach the download engine. ${why} Still retrying…`, 'warn', 0); }
       await sleep(3000);
     }
     clearTimeout(t); engine.toast?.remove(); engine.waking = null;
-    if (engine.ok) { setEngine(true, 'Engine ready'); if (engine.toast) toast('The download engine is ready.', 'ok'); engine.toast = null; }
-    else { setEngine(false, 'Engine unreachable'); toast('The download engine isn’t responding. It will keep retrying when you use it.', 'err', 8000); }
+    if (engine.ok) { setEngine(true, 'Engine ready'); if (tries) toast('The download engine is ready.', 'ok'); engine.toast = null; }
+    else { engine.toast = null; setEngine(false, 'Engine unreachable'); toast(`The download engine isn’t responding. ${why} Reload the page after fixing it.`, 'err', 0); }
   })();
   return engine.waking;
 }
@@ -93,7 +105,7 @@ async function api(path, opts = {}) {
   }
   throw new Error('Network error. Check your connection and try again.');
 }
-wake(); // background health check on page open
+wake().catch(() => { }); // background health check on page open
 
 /* ---------------- environment ---------------- */
 function idb() { return new Promise((res, rej) => { const r = indexedDB.open('orbit', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
@@ -135,7 +147,7 @@ $('#analyze').onclick = async () => {
   if (!YT.test(u)) return showErr('That isn’t a YouTube link. Paste a video, short, playlist or channel link, or an @channel name.');
   busy = true; $('#analyze').disabled = true; $('#analyze').innerHTML = '<span class="spin"></span> Analyzing'; $('#skeleton').classList.remove('hide');
   ['#result', '#summary'].forEach(s => $(s).classList.add('hide')); store.set('url', u);
-  try { data = await api('/api/analyze', { method: 'POST', body: JSON.stringify({ url: u }) }); sel.clear(); tabId = data.kind === 'playlist' ? 'video' : 'video'; render(); toast('Video analyzed successfully.', 'ok'); }
+  try { data = await api('/api/analyze', { method: 'POST', body: JSON.stringify({ url: u }), timeout: 160000 }); sel.clear(); tabId = data.kind === 'playlist' ? 'video' : 'video'; render(); toast('Video analyzed successfully.', 'ok'); }
   catch (e) { showErr(e.message); toast(esc(e.message), 'err', 7000); }
   finally { busy = false; $('#analyze').disabled = false; $('#analyze').textContent = 'Analyze'; $('#skeleton').classList.add('hide'); }
 };
